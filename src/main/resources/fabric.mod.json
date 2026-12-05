@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "prikol",
+  "version": "1.0.0",
+  "name": "Связанные",
+  "description": "Приколы для двоих по таймеру",
+  "environment": "*",
+  "entrypoints": { "main": ["ru.prikol.Prikol"], "client": ["ru.prikol.PrikolClient"] },
+  "depends": { "minecraft": "1.21.1", "fabricloader": ">=0.16.0", "fabric-api": "*", "java": ">=21" }
+}
