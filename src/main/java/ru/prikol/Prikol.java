@@ -189,6 +189,7 @@ public class Prikol implements ModInitializer {
     }
 
     private void begin(MinecraftServer server, List<ServerPlayer> players) {
+        clock = 0
         stop(server);
         List<ServerPlayer> pick = new ArrayList<>(players);
         pick.removeIf(p -> p.isSpectator() || !p.isAlive());
