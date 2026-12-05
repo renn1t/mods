@@ -120,7 +120,6 @@ public final class Events {
                 AttributeInstance i = p.getAttribute(attr);
                 if (i != null) i.removeModifier(id);
             });
-            effect(p, MobEffects.SLOW_FALLING, 0, 120);
         }
     }
 

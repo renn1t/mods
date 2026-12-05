@@ -48,6 +48,8 @@ public final class Blocks2 {
         ServerLevel level = player.serverLevel();
         Job j = job(level, 100, 8, true);
         BlockPos top = player.blockPosition();
+        for (ServerPlayer p : level.players())
+            if (p.blockPosition().getX() == top.getX() && p.blockPosition().getZ() == top.getZ()) Prikol.protect(p);
         for (int y = top.getY(); y >= level.getMinBuildHeight(); y--) {
             BlockPos p = new BlockPos(top.getX(), y, top.getZ());
             if (!level.getBlockState(p).isAir() && canTouch(level, p)) swap(j, p, Blocks.AIR.defaultBlockState());
@@ -60,6 +62,8 @@ public final class Blocks2 {
         Job j = job(level, 50, 4, true);
         int x0 = player.chunkPosition().getMinBlockX();
         int z0 = player.chunkPosition().getMinBlockZ();
+        for (ServerPlayer p : level.players())
+            if (p.chunkPosition().equals(player.chunkPosition())) Prikol.protect(p);
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int y = level.getMinBuildHeight(); y < level.getMaxBuildHeight(); y++)
             for (int x = x0; x < x0 + 16; x++)
@@ -88,6 +92,9 @@ public final class Blocks2 {
             if (j.push && !now.isAir() && now.getFluidState().isEmpty()) j.level.destroyBlock(pos, true);
             j.level.setBlock(pos, old, FLAGS);
             BUSY.remove(pos);
+            if (old.isAir())
+                for (ServerPlayer p : j.level.players())
+                    if (p.blockPosition().below().equals(pos)) Prikol.protect(p);
         });
         if (!j.push) return;
         int y = e.getKey();

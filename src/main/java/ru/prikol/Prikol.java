@@ -36,7 +36,7 @@ public class Prikol implements ModInitializer {
     public static final int PERIOD = 45 * 20;    // новый прикол каждые 45 секунд
 
     private static boolean on;
-    private static int clock, now, current = -1;
+    private static int clock, now, wallSafe, current = -1;
     private static UUID first, second;
     private static final Events.Ctx CTX = new Events.Ctx();
     private static final Deque<Integer> BAG = new ArrayDeque<>();
@@ -46,8 +46,8 @@ public class Prikol implements ModInitializer {
     private static final Map<UUID, Vec3> SAFE = new HashMap<>();
     private static final Random R = new Random();
 
-    /** 10 секунд без урона от падения; продлевается, пока игрок в воздухе. */
-    static void protect(ServerPlayer p) { PROTECT.put(p.getUUID(), now + 200); }
+    /** Нет урона за падение, вызванное приколом: защита держится до приземления. */
+    static void protect(ServerPlayer p) { PROTECT.put(p.getUUID(), now + 20); }
 
     @Override
     public void onInitialize() {
@@ -56,9 +56,11 @@ public class Prikol implements ModInitializer {
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> { stop(server); Blocks2.restoreAll(); });
 
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
-            if (!(entity instanceof ServerPlayer p) || PROTECT.getOrDefault(p.getUUID(), 0) < now) return true;
-            // падение, удар об стену и застревание в блоках от приколов не ранят
-            return !(source.is(DamageTypeTags.IS_FALL) || source.is(DamageTypes.FLY_INTO_WALL) || source.is(DamageTypes.IN_WALL));
+            if (!(entity instanceof ServerPlayer p)) return true;
+            // чтобы не задохнуться в блоках после смены размера или клетки
+            if (source.is(DamageTypes.IN_WALL) && (current >= 0 || now < wallSafe)) return false;
+            if (PROTECT.getOrDefault(p.getUUID(), 0) < now) return true;
+            return !(source.is(DamageTypeTags.IS_FALL) || source.is(DamageTypes.FLY_INTO_WALL));
         });
 
         AttackEntityCallback.EVENT.register((player, world, hand, target, hit) -> {
@@ -136,7 +138,7 @@ public class Prikol implements ModInitializer {
         for (ServerPlayer p : players) {
             UUID id = p.getUUID();
             if (p.onGround()) SAFE.put(id, p.position());
-            else if (PROTECT.getOrDefault(id, 0) >= now) PROTECT.put(id, Math.max(PROTECT.get(id), now + 60));
+            else if (PROTECT.getOrDefault(id, 0) >= now) PROTECT.put(id, Math.max(PROTECT.get(id), now + 10));
             // спасатели: поймать до того, как пустота начнёт убивать
             if (on && p.getY() < p.serverLevel().getMinBuildHeight() - 8 && SAFE.containsKey(id)) {
                 Vec3 s = SAFE.get(id);
@@ -164,7 +166,12 @@ public class Prikol implements ModInitializer {
         if (current < 0) { edges(players.get(0), players.get(1)); return; }
 
         edges(CTX.a, CTX.b);
-        protect(CTX.a); protect(CTX.b);
+        // высокие прыжки от этих приколов тоже не должны ранить
+        String name = Events.ALL.get(current).name();
+        if (name.equals("Кенгуру") || name.equals("Лунная прогулка")) {
+            if (CTX.jumpA) protect(CTX.a);
+            if (CTX.jumpB) protect(CTX.b);
+        }
         CTX.t++;
         Events.ALL.get(current).tick().accept(CTX);
         if (CTX.t >= DURATION) {
@@ -189,7 +196,7 @@ public class Prikol implements ModInitializer {
     }
 
     private void begin(MinecraftServer server, List<ServerPlayer> players) {
-        clock = 0;
+        clock = 0;  // таймер начинается заново
         stop(server);
         List<ServerPlayer> pick = new ArrayList<>(players);
         pick.removeIf(p -> p.isSpectator() || !p.isAlive());
@@ -205,7 +212,6 @@ public class Prikol implements ModInitializer {
         CTX.a = pick.get(0); CTX.b = pick.get(1); CTX.t = 0;
         first = CTX.a.getUUID(); second = CTX.b.getUUID();
         edges(CTX.a, CTX.b);
-        protect(CTX.a); protect(CTX.b);
 
         Events.Ev e = Events.ALL.get(current);
         for (ServerPlayer p : players) {
@@ -224,6 +230,7 @@ public class Prikol implements ModInitializer {
     }
 
     private static void stop(MinecraftServer server) {
+        if (current >= 0) wallSafe = now + 100;
         current = -1;
         Events.cleanup(server.getPlayerList().getPlayers().toArray(new ServerPlayer[0]));
     }
